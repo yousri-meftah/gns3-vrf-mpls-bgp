@@ -1,0 +1,236 @@
+PC1: 
+ip 192.168.1.2/24 192.168.1.1
+PC2:
+ip 192.168.2.2/24 192.168.2.1
+=========================================
+
+
+R5 : 
+conf t
+interface fastEthernet 0/0
+ip address 192.168.1.1 255.255.255.0
+no shutdown
+
+interface serial 2/0
+ip address 10.0.0.1 255.255.255.252
+no shutdown
+
+router rip
+version 2          
+no auto-summary       
+network 11.0.0.0   	
+network 192.168.1.0  
+exit
+
+
+=========================================
+R1 : 
+conf t
+interface serial 2/1
+ip address 11.0.0.2 255.255.255.252
+no shutdown
+
+interface serial 2/0
+ip address 10.0.0.2 255.255.255.252
+no shutdown
+
+
+interface serial 2/1
+ip ospf 1 area 0
+exit
+
+router rip
+version 2           
+no auto-summary     
+network 10.0.0.0    
+exit
+
+router ospf 1
+network 11.0.0.0 0.0.0.3 area 0
+exit
+=========================================
+R3 : 
+conf t
+interface serial 2/0
+ip address 12.0.0.1 255.255.255.252
+no shutdown
+
+interface serial 2/1
+ip address 11.0.0.1 255.255.255.252
+no shutdown
+
+interface serial 2/0
+ip ospf 1 area 0     
+exit
+
+interface serial 2/1
+ip ospf 1 area 0     
+exit
+
+router ospf 1
+network 12.0.0.0 0.0.0.3 area 0  
+network 11.0.0.0 0.0.0.3 area 0  
+exit
+
+=========================================
+R4 : 
+conf t
+interface serial 2/0
+ip address 12.0.0.2 255.255.255.252
+no shutdown
+
+interface serial 2/1
+ip address 13.0.0.2 255.255.255.252
+no shutdown
+
+interface serial 2/0
+ip ospf 1 area 0     
+exit
+
+interface serial 2/1
+ip ospf 1 area 0     
+exit
+
+router ospf 1
+network 12.0.0.0 0.0.0.3 area 0  
+network 13.0.0.0 0.0.0.3 area 0  
+exit
+
+=========================================
+R2 : 
+conf t
+interface serial 2/1
+ip address 13.0.0.1 255.255.255.252
+no shutdown
+
+interface serial 2/0
+ip address 14.0.0.1 255.255.255.252
+no shutdown
+
+interface serial 2/1
+ip ospf 1 area 0
+exit
+
+router rip
+version 2           
+no auto-summary     
+network 14.0.0.0    
+exit
+
+router ospf 1
+network 13.0.0.0 0.0.0.3 area 0
+exit
+
+=========================================
+R6 : 
+conf t
+interface serial 2/0
+ip address 14.0.0.2 255.255.255.252
+no shutdown
+
+interface fastEthernet 0/0
+ip address 192.168.2.1 255.255.255.0
+no shutdown
+
+router rip
+version 2          
+no auto-summary       
+network 14.0.0.0   	
+network 192.168.2.0  
+exit
+
+=================================================
+
+MPLS : 
+Ip cef
+interface serial 2/1
+Mpls ip
+Mpls label protocol ldp
+exit 
+interface serial 2/0
+Mpls ip
+Mpls label protocol ldp
+exit 
+
+
+
+make vrf : 
+ip vrf ce1
+ rd 700:1
+ route-target both 700:1
+exit
+
+make the interface belong to vrf :
+R1:
+interface serial 2/0              
+ ip vrf forwarding ce1            
+ ip address 10.0.0.2 255.255.255.252
+ no shutdown
+exit
+
+R2:
+interface serial 2/0              
+ ip vrf forwarding ce1            
+ ip address 14.0.0.1 255.255.255.252
+ no shutdown
+exit
+
+make sure RIP does work inside the vrf interface : 
+R1 : 
+router rip
+ version 2
+ no auto-summary
+ no network 10.0.0.0               
+ address-family ipv4 vrf ce1
+  network 10.0.0.0                 
+ exit-address-family
+exit
+
+R2:
+
+router rip
+ version 2
+ no auto-summary
+ no network 14.0.0.0               
+ address-family ipv4 vrf ce1
+  network 14.0.0.0                 
+ exit-address-family
+exit
+
+make sure both edge routers have BGP, make sure you do it in both sides : 
+R1 : 
+router bgp 700
+ bgp log-neighbor-changes
+
+ neighbor 4.4.4.2 remote-as 700 
+ neighbor 4.4.4.2 update-source loopback0
+
+ address-family vpnv4
+  neighbor 4.4.4.2 activate 
+  neighbor 4.4.4.2 send-community extended 
+ exit-address-family
+
+ address-family ipv4 vrf ce1  
+  redistribute rip               
+ exit-address-family
+exit
+
+R2 : 
+
+router bgp 700
+ bgp log-neighbor-changes
+
+ neighbor 4.4.4.1 remote-as 700  
+ neighbor 4.4.4.1 update-source loopback0
+
+ address-family vpnv4
+  neighbor 4.4.4.1 activate     
+  neighbor 4.4.4.1 send-community extended 
+ exit
+
+ address-family ipv4 vrf ce1  
+  redistribute rip    
+            
+ exit
+exit
+
