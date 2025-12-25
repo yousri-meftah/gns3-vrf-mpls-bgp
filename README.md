@@ -20,7 +20,7 @@ The topology contains:
 - Two VPCs: **PC1, PC2**
 
 The diagram is available in the TP PDF (page 2).  
-![topology](docs/topology.png)
+![topology](docs/topology.PNG)
 
 ---
 
